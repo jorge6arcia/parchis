@@ -122,10 +122,10 @@ header{padding:4px 12px}header button{min-height:40px;padding:4px 12px;font-size
 </section>
 </main>
 <dialog id="rules"><h2>Reglas de la casa</h2><ul>
-<li><b>En la primera tirada</b> de cada color sale una ficha, saques el número que saques, y además cuentas ese número. Después, para sacar hace falta un 5.</li>
+<li><b>En tu primera tirada</b> sale una ficha, saques el número que saques, y además cuentas ese número. Si es un 5, en vez de contarlo sacas otra ficha: salen dos. Después, para sacar hace falta un 5.</li>
 <li><b>Con un 5</b> hay que sacar ficha. Si ya tienes dos tuyas en la salida, mueves 5 con otra.</li>
 <li><b>Si la salida está ocupada por dos fichas</b> y no son las dos tuyas, al salir matas a una (al enemigo antes que al aliado), pero no cuentas 20.</li>
-<li><b>Matar cuenta 20</b>, sea ficha enemiga o aliada. Si puedes matar, es obligatorio.</li>
+<li><b>Matar cuenta 20</b>, sea ficha enemiga o aliada. Si puedes matar a un enemigo, es obligatorio; a un aliado, solo si quieres.</li>
 <li><b>Meter una ficha cuenta 10.</b> Hay que llegar con el número justo.</li>
 <li><b>Los seguros</b> son las casillas con dibujo (círculo, estrella o flor): ahí no se mata.</li>
 <li><b>Puente:</b> dos fichas del mismo color cierran el paso a todos, en cualquier casilla. Dos aliadas solo hacen puente en un seguro; fuera de él, la que llega mata a la otra.</li>
@@ -133,6 +133,7 @@ header{padding:4px 12px}header button{min-height:40px;padding:4px 12px;font-size
 <li><b>Con las 4 fichas fuera de casa</b>, el 6 cuenta 7.</li>
 <li><b>Al tercer 6 seguido</b>, la ficha que moviste en la segunda tirada vuelve a casa, salvo que esté en tu pasillo final o en la meta. Pierdes el turno.</li>
 <li><b>Los 20 y los 10</b> los cuenta una sola ficha. Si está bloqueada o se pasa de la meta, cuenta con otra. Si ninguna puede, se pierden.</li>
+<li><b>En 1 contra 1</b> cada jugador lleva dos colores y los turnos se alternan entre los dos jugadores. En cada tirada eliges qué color mueves, y los 20 y los 10 los puede contar cualquiera de los dos.</li>
 <li><b>Cuando metes las cuatro</b>, en tu turno mueves las de tu aliado. Gana la pareja que mete las ocho.</li>
 </ul><button class="big" id="closeRules">Entendido</button></dialog>
 <dialog id="style"><h2>Elige el tablero</h2><div class="pick" id="boards"></div><h2>Elige el tapete</h2><div class="pick" id="cloths"></div><button class="big" id="closeStyle">Listo</button></dialog>
@@ -142,13 +143,16 @@ header{padding:4px 12px}header button{min-height:40px;padding:4px 12px;font-size
 /* ---------- Motor de reglas (sin nada de pantalla) ----------
    Posición de una ficha: -1 en casa, 0 salida, 0..last recorrido común, last+1..goal-1 pasillo, goal meta. */
 const E={
- make(n,teams,ctrl){return{n,teams,ctrl,pos:Array.from({length:n},()=>[-1,-1,-1,-1]),stamp:Array.from({length:n},()=>[0,0,0,0]),clock:0,
-  turn:Math.floor(Math.random()*n),phase:'roll',fresh:Array(n).fill(true),out:false,die:0,steps:0,bonus:false,sixes:0,last:null,win:null}},
+ make(n,teams,ctrl,duo=false){return{n,teams,ctrl,duo,pos:Array.from({length:n},()=>[-1,-1,-1,-1]),stamp:Array.from({length:n},()=>[0,0,0,0]),clock:0,
+  turn:Math.floor(Math.random()*(duo?2:n)),phase:'roll',fresh:Array(n).fill(true),out:false,die:0,steps:0,bonus:false,sixes:0,last:null,win:null}},
  len:s=>17*s.n, end:s=>17*s.n-5, goal:s=>17*s.n+3,
  sq(s,c,p){return p>=0&&p<=E.end(s)?(17*c+4+p)%E.len(s):-1},
  safe:q=>[4,11,16].includes(q%17),
  ally:(s,a,b)=>s.teams&&a!==b&&(a+s.n/2)%s.n===b,
  done:(s,c)=>s.pos[c].every(p=>p===E.goal(s)),
+ // en 1 contra 1 el turno es del jugador (0: amarillo y rojo, 1: azul y verde) y elige color en cada tirada
+ colors:s=>s.duo?[s.turn,s.turn+2]:[E.active(s)],
+ count:(s,c)=>s.bonus?s.steps:s.die===6&&!s.pos[c].includes(-1)?7:s.die,
  active:s=>s.teams&&E.done(s,s.turn)?(s.turn+s.n/2)%s.n:s.turn,
  on(s,c,p){ // fichas que hay en la casilla p vista desde el color c
   const q=E.sq(s,c,p),r=[];
@@ -163,19 +167,20 @@ const E={
   for(let q=p+1;q<=t&&q<g;q++)if(E.bridge(s,c,q))return null;
   const o=E.on(s,c,t),q=E.sq(s,c,t);
   if(o.length>1)return null;
-  return{c,i,to:t,kill:q>=0&&!E.safe(q)&&o.length&&o[0][0]!==c?o[0]:null}},
+  return{c,i,k,to:t,kill:q>=0&&!E.safe(q)&&o.length&&o[0][0]!==c?o[0]:null}},
  exit(s,c){
   const i=s.pos[c].indexOf(-1);if(i<0)return null;
   const o=E.on(s,c,0);if(o.filter(x=>x[0]===c).length>1)return null;
   let kill=null;
   if(o.length>1)kill=o.filter(x=>x[0]!==c).sort((a,b)=>E.ally(s,c,a[0])-E.ally(s,c,b[0])||s.stamp[b[0]][b[1]]-s.stamp[a[0]][a[1]])[0];
-  return{c,i,to:0,kill,exit:true}},
+  return{c,i,k:s.die,to:0,kill,exit:true}},
  moves(s){
-  const c=E.active(s);
-  if(!s.bonus&&(s.out||s.die===5&&!s.open)){const x=E.exit(s,c);if(x)return[x]}
-  let l=[0,1,2,3].map(i=>E.step(s,c,i,s.steps)).filter(Boolean);
-  if(!s.bonus&&s.die===6){const b=l.filter(m=>{return E.bridge(s,c,s.pos[c][m.i])});if(b.length)l=b}
-  const k=l.filter(m=>m.kill);return k.length?k:l},
+  const cs=E.colors(s);
+  if(!s.bonus&&(s.out||s.die===5&&!s.open)){const x=cs.map(c=>E.exit(s,c)).filter(Boolean);if(x.length)return x}
+  let l=cs.flatMap(c=>[0,1,2,3].map(i=>E.step(s,c,i,E.count(s,c)))).filter(Boolean);
+  if(!s.bonus&&s.die===6){const b=l.filter(m=>E.bridge(s,m.c,s.pos[m.c][m.i]));if(b.length)l=b}
+  const k=l.filter(m=>E.foe(s,m));return k.length?k:l}, // matar obliga solo si es enemigo
+ foe:(s,m)=>!!m.kill&&!E.ally(s,m.c,m.kill[0]),
  roll(s,d){ // devuelve 'three' si es el tercer seis
   s.die=d;s.bonus=false;s.sent=null;
   s.open=false;s.out=!!s.fresh?.[s.turn];if(s.out)s.fresh[s.turn]=false; // primera tirada de cada color: sale ficha y además se cuenta el número
@@ -184,13 +189,13 @@ const E={
    E.next(s);return'three'}
   if(d===6&&s.sixes===2)s.last=null; // solo se castiga lo movido en la segunda tirada
   s.steps=d===6&&!s.pos[E.active(s)].includes(-1)?7:d;s.phase='move'},
- next(s){s.turn=(s.turn+1)%s.n;s.sixes=0;s.last=null;s.phase='roll'},
+ next(s){s.turn=(s.turn+1)%(s.duo?2:s.n);s.sixes=0;s.last=null;s.phase='roll'},
  finish(s){s.bonus=false;if(s.die===6)s.phase='roll';else E.next(s)},
  apply(s,m){
   if(m.kill)s.pos[m.kill[0]][m.kill[1]]=-1;
   s.pos[m.c][m.i]=m.to;s.stamp[m.c][m.i]=++s.clock;s.last=[m.c,m.i];
   if(E.done(s,m.c)&&(!s.teams||E.done(s,(m.c+s.n/2)%s.n))){s.phase='over';s.win=s.teams?[m.c%(s.n/2),m.c%(s.n/2)+s.n/2]:[m.c];return}
-  if(m.exit&&s.out){s.out=false;s.open=true;return} // sigue la jugada: falta contar el dado
+  if(m.exit&&s.out){s.out=false;s.open=s.die!==5;return} // falta contar el dado; con un 5, sale otra ficha
   const b=m.to===E.goal(s)?10:m.kill&&!m.exit?20:0;
   if(b){s.bonus=true;s.steps=b}else E.finish(s)},
  risk(s,c,p){const q=E.sq(s,c,p);if(q<0||E.safe(q))return 0;let r=0;
@@ -247,6 +252,7 @@ let S=null,run=0,choose=null,anim=null,geo=null,lines=[];
 let cfg={board:'clasico',cloth:'azul',mode:'4',teams:true,speed:'calm',p4:['h','c','c','c'],p6:['h','c','c','c','c','c'],duo:['h','c']};
 const name=c=>SEATS[S.n][c],color=c=>theme().col[name(c)],dot=c=>`<i class="dot" style="background:${c}"></i>`;
 const low=c=>name(c).toLowerCase();
+const side=()=>S.duo?low(S.turn===1?1:2)+' y '+low(S.turn===1?3:0):low(S.turn),Side=()=>side().replace(/^./,x=>x.toUpperCase());
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({cfg,S,R}))}catch{}};
 
 /* geometría: N brazos de 3 carriles x 8 filas alrededor de un polígono central */
@@ -290,13 +296,14 @@ function place(c,i,p){ // -> [x,y,escala]
  const m=E.on(S,c,p).filter(x=>!(anim&&x[0]===anim.c&&x[1]===anim.i)||(x[0]===c&&x[1]===i));
  if(!(anim&&anim.c===c&&anim.i===i)&&m.length>1)off=m[0][0]===c&&m[0][1]===i?-.5:.5;
  return[...g.arm(k,d,s+off),off?Math.min(grow(),1.08):grow()]}
+const picks=(m,c,i)=>m.c===c&&(m.i===i||!!m.exit&&S.pos[c][i]<0); // para salir vale tocar cualquier ficha de casa
 function paint(){
  S.pos.forEach((a,c)=>a.forEach((p,i)=>{const mv=anim&&anim.c===c&&anim.i===i,[x,y,z]=place(c,i,mv?anim.p:p),e=$(`p${c}_${i}`);
   e.style.transform=`translate(${x}px,${y}px) scale(${mv?1.3*grow():z})`;
-  const can=choose&&choose.list.some(m=>m.c===c&&m.i===i);e.classList.toggle('can',!!can);
+  const can=choose&&choose.list.some(m=>picks(m,c,i));e.classList.toggle('can',!!can);
   if(can){e.setAttribute('tabindex',0);e.setAttribute('role','button');e.setAttribute('aria-label',`Mover ficha ${i+1} ${low(c)}`)}else for(const t of['tabindex','role','aria-label'])e.removeAttribute(t)}));
  $('dest').innerHTML=choose?choose.list.map(m=>{const[x,y]=spot(m);return`<circle cx="${x}" cy="${y}" r=".62" fill="${color(m.c)}66" style="stroke:var(--ring)" stroke-width=".13" stroke-dasharray=".3 .2"/>`}).join(''):'';
- for(let c=0;c<S.n;c++){const o=S.phase!=='over'&&c===S.turn;$('home'+c).setAttribute('stroke-width',o?.4:.08);$('home'+c).setAttribute('stroke',o&&theme().ring||theme().edge);$('home'+c).setAttribute('fill',o?theme().on:theme().home)}
+ for(let c=0;c<S.n;c++){const o=S.phase!=='over'&&(S.duo?c%2:c)===S.turn;$('home'+c).setAttribute('stroke-width',o?.4:.08);$('home'+c).setAttribute('stroke',o&&theme().ring||theme().edge);$('home'+c).setAttribute('fill',o?theme().on:theme().home)}
  $('panel').style.setProperty('--turn',color(S.turn));
  const G=E.goal(S),t=S.teams?S.n/2:S.n;let s='';
  for(let c=0;c<t;c++){const m=S.teams?[c,c+t]:[c],k=m.reduce((v,x)=>v+S.pos[x].filter(p=>p===G).length,0);s+=`<span>${m.map(x=>dot(color(x))).join('')} ${k} de ${m.length*4}<small>&nbsp;en la meta</small></span>`}
@@ -315,8 +322,8 @@ async function play(){
   nextAct=async()=>{if(!queue.length)await ask(r=>{wake=r});return queue.shift()};
  choose=null;anim=null;face(S.die);paint();
  try{while(S.phase!=='over'){
-  save();const c=S.turn,h=human(),far=!mine(),a=E.active(S),helps=a!==c;let q=null;
-  $('who').textContent=(h?'Te toca con el '+low(c):'Juega el '+low(c)+(S.ctrl[c]==='h'?' (otro móvil)':' (ordenador)'))+(helps?`: ayuda al ${low(a)}`:'');
+  save();const c=S.turn,h=human(),far=!mine(),a=E.active(S),helps=!S.duo&&a!==c,A=S.duo?Side():name(a);let q=null;
+  $('who').textContent=(h?(S.duo?'Te toca: ':'Te toca con el ')+side():(S.duo?'Juegan ':'Juega el ')+side()+(S.ctrl[c]==='h'?' (otro móvil)':' (ordenador)'))+(helps?`: ayuda al ${low(a)}`:'');
   paint();
   if(S.phase==='roll'){
    $('roll').disabled=!h;$('rollT').textContent=h?(S.sixes?'Tira otra vez':'Tirar el dado'):'Espera…';
@@ -328,17 +335,17 @@ async function play(){
    $('die').classList.add('spin');for(let k=0;k<5;k++){face(1+Math.floor(Math.random()*6));await nap(90)}
    $('die').classList.remove('spin');face(d);
    const three=E.roll(S,d);if(q)S=clone(q.S);save();q=null;
-   if(three){$('rollT').textContent='¡Tres seises!';paint();say(`${name(c)}: tercer 6 seguido. ${S.sent?`Una ficha del ${low(S.sent[0])} vuelve a casa.`:'Pierde el turno.'}`);await nap(2200);continue}
+   if(three){$('rollT').textContent='¡Tres seises!';paint();say(`${S.duo?A:name(c)}: tercer 6 seguido. ${S.sent?`Una ficha del ${low(S.sent[0])} vuelve a casa.`:'Pierde el turno.'}`);await nap(2200);continue}
   }
   face(S.die);
-  const list=E.moves(S),k=S.steps;
-  $('roll').disabled=true;$('rollT').textContent=S.bonus?`Cuenta ${k}`:S.die===6&&k===7?'6, cuenta 7':`Sale un ${S.die}`;
-  if(!list.length){say(S.bonus?`${name(a)}: ninguna ficha puede contar ${k}.`:`${name(a)}: con un ${S.die} no puede mover.`);E.finish(S);await nap(h?1500:900);continue}
+  const list=E.moves(S),ks=[...new Set(list.map(m=>m.k))],k=ks.length===1?ks[0]:S.steps;
+  $('roll').disabled=true;$('rollT').textContent=S.bonus?`Cuenta ${k}`:S.die===6&&k===7&&ks.length===1?'6, cuenta 7':`Sale un ${S.die}`;
+  if(!list.length){say(S.bonus?`${A}: ninguna ficha puede contar ${k}.`:`${A}: con un ${S.die} no puede mover.`);E.finish(S);await nap(h?1500:900);continue}
   let m;
   if(far){q=await nextAct();m=list[q.act?.m];if(!m){S=clone(q.S);continue}}
   else if(!h){await nap(650);m=E.think(S,list)}
-  else if(list.length===1){m=list[0];say(m.exit?(S.out?`Primera tirada: sale una ficha y cuenta ${k}.`:'Con un 5, sale una ficha.'):m.kill?`¡Solo vale matar al ${low(m.kill[0])}!`:`Solo puedes mover una ficha: cuenta ${k}.`);choose={list};paint();await nap(1000)}
-  else{say(list[0].kill?'¡Puedes matar! Toca la ficha que quieras usar.':`Toca la ficha que cuenta ${k}.`);
+  else if(list.length===1){m=list[0];say(m.exit?(S.out?S.die===5?'Primera tirada con un 5: ¡salen dos fichas!':`Primera tirada: sale una ficha y cuenta ${k}.`:'Con un 5, sale una ficha.'):E.foe(S,m)?`¡Solo vale matar al ${low(m.kill[0])}!`:`Solo puedes mover una ficha: cuenta ${k}.`);choose={list};paint();await nap(1000)}
+  else{say(list[0].exit?(S.out?(S.die===5?'¡Un 5! Salen dos fichas. Toca el color de la primera.':`Primera tirada: elige qué color sale y cuenta ${k}.`):'Con un 5 sale una ficha: elige el color.'):E.foe(S,list[0])?'¡Tienes que matar! Toca la ficha que quieras usar.':ks.length>1?'Toca la ficha que quieras mover: con las 4 fuera cuenta 7; si no, 6.':`Toca la ficha que cuenta ${k}.`);
    m=await ask(r=>{choose={list,pick:r};paint()})}
   choose=null;
   if(R&&!q){const T=clone(S);E.apply(T,m);push({m:list.indexOf(m)},T)}
@@ -360,9 +367,9 @@ async function move(m,nap,q){
 /* se elige la ficha (o el destino) más cercana al dedo: no hace falta atinar */
 $('board').addEventListener('click',e=>{if(!choose?.pick)return;
  const q=new DOMPoint(e.clientX,e.clientY).matrixTransform($('board').getScreenCTM().inverse());let b,bd=2.2;
- for(const m of choose.list)for(const[x,y]of[place(m.c,m.i,S.pos[m.c][m.i]),spot(m)]){const d=Math.hypot(x-q.x,y-q.y);if(d<bd){bd=d;b=m}}
+ for(const m of choose.list)for(const[x,y]of[...[0,1,2,3].filter(i=>picks(m,m.c,i)).map(i=>place(m.c,i,S.pos[m.c][i])),spot(m)]){const d=Math.hypot(x-q.x,y-q.y);if(d<bd){bd=d;b=m}}
  if(b)choose.pick(b)});
-$('board').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&choose?.pick&&e.target.id){e.preventDefault();const[c,i]=e.target.id.slice(1).split('_').map(Number),m=choose.list.find(m=>m.c===c&&m.i===i);if(m)choose.pick(m)}});
+$('board').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&choose?.pick&&e.target.id){e.preventDefault();const[c,i]=e.target.id.slice(1).split('_').map(Number),m=choose.list.find(m=>picks(m,c,i));if(m)choose.pick(m)}});
 
 /* ---------- Elegir estilo ---------- */
 function dress(e,k){const C=CLOTHS[k]||CLOTHS.azul;e.style.setProperty('--cloth',`light-dark(${C.day},${C.night})`);e.style.setProperty('--pat',C.pat);e.style.setProperty('--ps',C.ps||'56px 56px')}
@@ -379,7 +386,7 @@ $('bStyle').onclick=$('bStyle2').onclick=styles;$('closeStyle').onclick=()=>$('s
 /* ---------- Preparar partida ---------- */
 function setup(){
  const btn=(k,v,t,s)=>`<button data-k="${k}" data-v="${v}" aria-pressed="${String(cfg[k])===v}">${t}${s?`<small>${s}</small>`:''}</button>`;
- $('modes').innerHTML=btn('mode','4','4 jugadores','Tablero de cuatro')+btn('mode','6','6 jugadores','Tablero de seis')+btn('mode','duo','1 contra 1','Dos colores cada uno');
+ $('modes').innerHTML=btn('mode','4','4 jugadores','Tablero de cuatro')+btn('mode','6','6 jugadores','Tablero de seis')+btn('mode','duo','1 contra 1','Dos colores cada uno, mueves el que quieras');
  $('teamBox').hidden=cfg.mode==='duo';
  $('teams').innerHTML=btn('teams','true','Por parejas','Con el color de enfrente')+btn('teams','false','Cada uno por su cuenta');
  $('speeds').innerHTML=btn('speed','calm','Tranquila')+btn('speed','fast','Rápida');
@@ -392,12 +399,12 @@ $('setup').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  const q=k?`[data-k=${k}][data-v="${v}"]`:`[data-seat="${seat}"][data-v=${v}]`;setup();document.querySelector(q).focus();save()});
 function show(g){const l=g==='lobby';if(l){run++;g=false}$('setup').hidden=g||l;$('lobby').hidden=!l;$('game').hidden=!g;$('bNew').hidden=!g;if(!g&&!l){run++;setup()}if(!g)wake=null;scrollTo(0,0)}
 function begin(){if((cfg.mode==='duo'?cfg.duo:cfg['p'+cfg.mode]).includes('r'))return create();leave();const n=cfg.mode==='6'?6:4,duo=cfg.mode==='duo';
- S=E.make(n,duo||cfg.teams,duo?[cfg.duo[1],cfg.duo[0],cfg.duo[1],cfg.duo[0]]:[...cfg['p'+cfg.mode]]);
- lines=[];go();say('En la primera tirada, cada color saca una ficha y cuenta el número.')}
+ S=E.make(n,duo||cfg.teams,duo?[cfg.duo[1],cfg.duo[0],cfg.duo[1],cfg.duo[0]]:[...cfg['p'+cfg.mode]],duo);
+ lines=[];go();say('En la primera tirada sale una ficha y se cuenta el número.')}
 function go(){show(true);drawBoard();play()}
 $('start').onclick=begin;$('resume').onclick=()=>R?resumeRoom():go();$('bNew').onclick=()=>show(false);
 $('again').onclick=()=>{$('end').close();if(!R)return begin();if(R.host!==ME){leave();save();return show(false)}
- S=E.make(S.n,S.teams,S.ctrl);R.v++;R.act=null;R.S=clone(S);queue=[];Net.room(true);save();enter()};
+ S=E.make(S.n,S.teams,S.ctrl,S.duo);R.v++;R.act=null;R.S=clone(S);queue=[];Net.room(true);save();enter()};
 $('end').addEventListener('close',()=>{if(S.phase==='over'&&!$('game').hidden)show(false)});
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S&&geo&&!$('game').hidden)paint()},150)});
 $('bRules').onclick=()=>$('rules').showModal();$('closeRules').onclick=()=>$('rules').close();

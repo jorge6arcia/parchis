@@ -4,7 +4,7 @@
    así que un móvil que se queda dormido o sin cobertura se pone al día solo al volver.
    Los mensajes pasan por servidores MQTT públicos: solo viajan jugadas, ningún dato personal. */
 const BROKERS=window.PARCHIS_BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
-const TOPIC='parchis-7k2q/v1/',ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const TOPIC='parchis-7k2q/v2/',ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 let R=null;                 // sala: {code,v,ov,host,duo,own:[id|'cpu'|null por color],started,act,S}
 let queue=[],wake=null;     // jugadas del otro móvil pendientes de ver
 let joining=null;           // {code,units} mientras se intenta entrar
@@ -19,16 +19,16 @@ function checkState(s){
  const int=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b,n=s?.n;if(n!==4&&n!==6)return null;
  const grid=(g,a,b)=>Array.isArray(g)&&g.length===n&&g.every(r=>Array.isArray(r)&&r.length===4&&r.every(x=>int(x,a,b)));
  const ref=x=>x==null?null:Array.isArray(x)&&int(x[0],0,n-1)&&int(x[1],0,3)?[x[0],x[1]]:null;
- if(!grid(s.pos,-1,17*n+3)||!grid(s.stamp,0,1e6)||!int(s.turn,0,n-1)||!['roll','move','over'].includes(s.phase)||!int(s.die,0,6)||!int(s.steps,0,20)||!int(s.sixes,0,3)||!int(s.clock,0,1e6))return null;
+ if(!grid(s.pos,-1,17*n+3)||!grid(s.stamp,0,1e6)||!int(s.turn,0,s.duo?1:n-1)||s.duo&&n!==4||!['roll','move','over'].includes(s.phase)||!int(s.die,0,6)||!int(s.steps,0,20)||!int(s.sixes,0,3)||!int(s.clock,0,1e6))return null;
  if(!Array.isArray(s.ctrl)||s.ctrl.length!==n||!Array.isArray(s.fresh)||s.fresh.length!==n)return null;
  const win=Array.isArray(s.win)&&s.win.length<3&&s.win.length&&s.win.every(x=>int(x,0,n-1))?[...s.win]:null;
  if(s.phase==='over'&&!win)return null;
- return{n,teams:!!s.teams,ctrl:s.ctrl.map(x=>x==='h'?'h':'c'),pos:s.pos.map(r=>[...r]),stamp:s.stamp.map(r=>[...r]),clock:s.clock,turn:s.turn,phase:s.phase,
+ return{n,duo:!!s.duo,teams:!!s.teams||!!s.duo,ctrl:s.ctrl.map(x=>x==='h'?'h':'c'),pos:s.pos.map(r=>[...r]),stamp:s.stamp.map(r=>[...r]),clock:s.clock,turn:s.turn,phase:s.phase,
   fresh:s.fresh.map(Boolean),out:!!s.out,open:!!s.open,die:s.die,steps:s.steps,bonus:!!s.bonus,sixes:s.sixes,last:ref(s.last),sent:ref(s.sent),win}}
 function checkRoom(o,code){
  const S=checkState(o?.S),id=x=>typeof x==='string'&&/^[a-f0-9]{12}$/.test(x);
  if(!S||!Number.isInteger(o.v)||o.v<1||o.v>1e7||!Number.isInteger(o.ov)||o.ov<1||o.ov>1e6||!id(o.host)||!Array.isArray(o.own)||o.own.length!==S.n||!o.own.every(x=>x===null||x==='cpu'||id(x)))return null;
- const a=o.act,act=a&&Number.isInteger(a.r)&&a.r>=1&&a.r<=6?{r:a.r}:a&&Number.isInteger(a.m)&&a.m>=0&&a.m<4?{m:a.m}:null;
+ const a=o.act,act=a&&Number.isInteger(a.r)&&a.r>=1&&a.r<=6?{r:a.r}:a&&Number.isInteger(a.m)&&a.m>=0&&a.m<8?{m:a.m}:null;
  return{code,v:o.v,ov:o.ov,host:o.host,duo:!!o.duo&&S.n===4,own:[...o.own],started:!!o.started,act,S}}
 
 const Net={list:[],code:null,peers:{},timer:0,lastRepub:0,
@@ -90,7 +90,7 @@ function create(){
  if(!arr.includes('r')){const h=Math.max(0,arr.indexOf('h'));arr[(h+(duo?1:cfg.teams?n/2:1))%arr.length]='r'}
  if(!arr.includes('h')&&!arr.includes('c'))arr[0]='h';
  const seats=duo?[arr[1],arr[0],arr[1],arr[0]]:[...arr];
- leave();S=E.make(n,duo||cfg.teams,seats.map(x=>x==='c'?'c':'h'));
+ leave();S=E.make(n,duo||cfg.teams,seats.map(x=>x==='c'?'c':'h'),duo);
  R={code:newCode(),v:1,ov:1,host:ME,duo,own:seats.map(x=>x==='h'?ME:x==='c'?'cpu':null),started:false,act:null,S:clone(S)};
  save();if(!Net.open(R.code)){R=null;S=null;setup();return oops()}lobby()}
 function oops(){$('joinMsg').textContent='No se ha podido cargar la conexión. Comprueba internet y recarga la página.'}
