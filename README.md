@@ -1,6 +1,6 @@
 # Parchís en familia
 
-Parchís español para el navegador: tablero de 4 o 6, por parejas, 1 contra 1 con dos colores, contra el ordenador o entre varios móviles con un código.
+Parchís español para el navegador: tablero de 4 o 6, por parejas, 1 contra 1 con dos colores, contra el ordenador o entre varios móviles con un código y una sala para elegir modo y colores.
 
 - `index.html`: reglas (objeto `E`), tablero, estilos y pantallas.
 - `net.js`: partidas a distancia. Usa servidores MQTT públicos; solo se envían las jugadas.

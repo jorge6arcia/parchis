@@ -29,7 +29,7 @@ main{max-width:1160px;margin:auto;padding:0 16px 24px}
 .opts button small{display:block;font-size:15px;font-weight:400}
 [aria-pressed=true]{border-color:var(--go)!important;box-shadow:inset 0 0 0 2px var(--go)}
 #start{position:sticky;bottom:12px;box-shadow:0 0 0 6px var(--card)}
-@media(max-width:560px){#modes button:last-child{grid-column:1/-1}}
+@media(max-width:560px){#modes button:last-child,#lobModes button:last-child{grid-column:1/-1}}
 .seat{display:flex;align-items:center;gap:10px;padding:7px 0;flex-wrap:wrap}
 .seat b{flex:1 1 130px;font-weight:500;display:flex;gap:8px;align-items:center}
 .seat div{display:flex;gap:6px}.seat button{padding:6px 12px}
@@ -64,9 +64,11 @@ dialog::backdrop{background:#0009}
 #code{flex:1;font:600 22px Fredoka,sans-serif;text-transform:uppercase;letter-spacing:.12em;padding:8px 14px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);min-height:50px}
 #code::placeholder{text-transform:none;letter-spacing:0;font-weight:400}#joinMsg:not(:empty){margin-top:8px}
 #lobby{max-width:560px;display:grid;gap:14px}#lobby h2,#lobT{margin:0}
-#lobHost{display:grid;gap:10px}#lobC{font-size:64px;line-height:1.1;font-weight:600;letter-spacing:.12em;text-align:center;background:var(--soft);border-radius:14px;padding:10px}
+#lobShare{display:grid;gap:10px}#lobC{font-size:52px;line-height:1.1;font-weight:600;letter-spacing:.12em;text-align:center;background:var(--soft);border-radius:14px;padding:10px}
 .wa{display:flex;align-items:center;justify-content:center;min-height:62px;border-radius:12px;background:#137a47;color:#fff;font-size:22px;font-weight:600;text-decoration:none}
-.pickc{width:100%;display:flex;align-items:center;gap:8px;min-height:60px;font-size:20px;margin-bottom:8px}
+.pickc{width:100%;display:flex;align-items:center;gap:8px;min-height:56px;font-size:19px;margin-bottom:8px}.pickc b{font-weight:500;flex:1;text-align:left}.pickc span{font-size:17px}
+#lobCfg{display:grid;gap:18px}#lobby #lobCfg h2{margin-bottom:10px}#lobCfg p{margin:0}#lobCfg .tip{margin:-4px 0 10px;font-size:16px}#lobby button:disabled{color:var(--ink);cursor:default}#lobStart{position:sticky;bottom:12px;box-shadow:0 0 0 6px var(--card)}#lobStart:disabled{background:var(--soft);border-color:var(--line)}
+#endCfg{width:100%;margin-top:10px}
 #net{font-size:15px}#net::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#1f9a4c;margin-right:6px}#net.off::before{background:#e08a00}
 dialog li{margin-bottom:8px}dialog ul{padding-left:22px}
 #end{text-align:center}#end h2{font-size:34px}#endDots{display:flex;justify-content:center;gap:10px;margin:14px 0 20px}#endDots .dot{width:56px;height:56px;border-width:7px}
@@ -94,21 +96,26 @@ header{padding:4px 12px}header button{min-height:40px;padding:4px 12px;font-size
 <section id="setup" class="card">
  <button id="resume" class="big" hidden>Seguir la partida</button>
  <button id="bStyle2">Elegir tablero y tapete</button>
- <div><h2>¿A qué jugamos?</h2><div class="opts" id="modes"></div></div>
+ <div id="online"><h2>Jugar con otro móvil</h2>
+  <button id="create">Crear sala</button>
+  <form id="joinF"><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código" aria-label="Código de la sala"><button>Entrar</button></form>
+  <div id="joinMsg" role="status"></div></div>
+ <div><h2>Jugar en este móvil</h2><div class="opts" id="modes"></div></div>
  <div id="teamBox"><h2>¿Con pareja?</h2><div class="opts" id="teams"></div></div>
  <div><h2>¿Quién juega?</h2><div id="seats"></div></div>
- <div id="online"><h2>Jugar con otro móvil</h2>
-  <button id="create">Crear partida con código</button>
-  <form id="joinF"><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código" aria-label="Código de la partida"><button>Unirme</button></form>
-  <div id="joinMsg" role="status"></div></div>
  <div><h2>Velocidad</h2><div class="opts" id="speeds"></div></div>
  <button id="start" class="big">Empezar a jugar</button>
 </section>
 <section id="lobby" class="card" hidden>
  <h2 id="lobH"></h2>
- <div id="lobHost"><div id="lobC"></div><a id="lobW" class="wa" target="_blank" rel="noopener">Mandar por WhatsApp</a><button id="lobCopy">Copiar enlace</button></div>
- <p id="lobT" role="status"></p><div id="lobPick"></div>
- <button id="lobX">Salir</button>
+ <div id="lobShare"><div id="lobC"></div><a id="lobW" class="wa" target="_blank" rel="noopener">Mandar por WhatsApp</a><button id="lobCopy">Copiar enlace</button></div>
+ <p id="lobT" role="status"></p>
+ <div id="lobCfg"><p id="lobWho"></p>
+  <div id="lobMode"><h2>Modo</h2><div class="opts" id="lobModes"></div></div>
+  <div id="lobTeamBox"><h2>¿Con pareja?</h2><div class="opts" id="lobTeams"></div></div>
+  <div><h2>Colores</h2><p class="tip">Toca un color para cogerlo o dejarlo. Los que nadie coja los lleva el ordenador.</p><div id="lobPick"></div></div></div>
+ <button id="lobStart" class="big">Empezar la partida</button>
+ <button id="lobX">Salir de la sala</button>
 </section>
 <section id="game" hidden>
  <svg id="board" role="group" aria-label="Tablero de parchís"></svg>
@@ -135,9 +142,9 @@ header{padding:4px 12px}header button{min-height:40px;padding:4px 12px;font-size
 <li><b>Los 20 y los 10</b> los cuenta una sola ficha. Si está bloqueada o se pasa de la meta, cuenta con otra. Si ninguna puede, se pierden.</li>
 <li><b>En 1 contra 1</b> cada jugador lleva dos colores y los turnos se alternan entre los dos jugadores. En cada tirada eliges qué color mueves, y los 20 y los 10 los puede contar cualquiera de los dos.</li>
 <li><b>Cuando un jugador mete las cuatro</b>, sus turnos son para las fichas de su compañero, y las mueve el compañero. Si el compañero es el ordenador, las mueves tú. Gana la pareja que mete las ocho.</li>
-</ul><p>Versión 5</p><button class="big" id="closeRules">Entendido</button></dialog>
+</ul><p>Versión 6</p><button class="big" id="closeRules">Entendido</button></dialog>
 <dialog id="style"><h2>Elige el tablero</h2><div class="pick" id="boards"></div><h2>Elige el tapete</h2><div class="pick" id="cloths"></div><button class="big" id="closeStyle">Listo</button></dialog>
-<dialog id="end"><h2 id="endT"></h2><div id="endDots"></div><button class="big" id="again">Jugar otra vez</button></dialog>
+<dialog id="end"><h2 id="endT"></h2><div id="endDots"></div><button class="big" id="again">Jugar otra vez</button><button id="endCfg" hidden>Cambiar modo o colores</button></dialog>
 
 <script>
 /* ---------- Motor de reglas (sin nada de pantalla) ----------
@@ -355,7 +362,7 @@ async function play(){
  }}catch(e){if(e===DEAD)return;throw e}
  save();paint();$('who').textContent='Fin de la partida';$('rollT').textContent='';$('roll').disabled=true;
  $('endT').textContent=S.win.length>1?`¡Ganan ${low(S.win[0])} y ${low(S.win[1])}!`:`¡Gana el ${low(S.win[0])}!`;
- $('endDots').innerHTML=S.win.map(c=>dot(color(c))).join('');$('again').textContent=R&&R.host!==ME?'Salir':'Jugar otra vez';if(!$('end').open)$('end').showModal()}
+ $('endDots').innerHTML=S.win.map(c=>dot(color(c))).join('');$('endCfg').hidden=!R||R.host!==ME;$('again').textContent=R&&R.host!==ME?'Salir':'Jugar otra vez';if(!$('end').open)$('end').showModal()}
 async function move(m,nap,q){
  const from=S.pos[m.c][m.i],long=m.to-from>9,t=long?85:150;
  document.documentElement.style.setProperty('--st',(m.exit?.3:t*pace()/1000)+'s');
@@ -381,7 +388,7 @@ function styles(){
  $('boards').innerHTML=Object.entries(BOARDS).map(([k,T])=>`<button data-s="board" data-v="${k}"><svg viewBox="${box4(geometry(n))}" aria-hidden="true">${boardArt(n,T)}</svg>${T.t}</button>`).join('');
  $('cloths').innerHTML=Object.entries(CLOTHS).map(([k,C])=>`<button data-s="cloth" data-v="${k}"><span class="cloth"></span>${C.t}</button>`).join('');
  document.querySelectorAll('.cloth').forEach(e=>dress(e,e.parentNode.dataset.v));
- $('style').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;cfg[b.dataset.s]=b.dataset.v;mark();restyle();if($('game').hidden)setup();save()};
+ $('style').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;cfg[b.dataset.s]=b.dataset.v;mark();restyle();if($('game').hidden)setup();drawLobby();save()};
  mark();$('style').showModal()}
 $('bStyle').onclick=$('bStyle2').onclick=styles;$('closeStyle').onclick=()=>$('style').close();
 
@@ -393,14 +400,13 @@ function setup(){
  $('teams').innerHTML=btn('teams','true','Por parejas','Con el color de enfrente')+btn('teams','false','Cada uno por su cuenta');
  $('speeds').innerHTML=btn('speed','calm','Tranquila')+btn('speed','fast','Rápida');
  const duo=cfg.mode==='duo',arr=duo?cfg.duo:cfg['p'+cfg.mode],nm=duo?[['Azul','Verde'],['Rojo','Amarillo']]:SEATS[cfg.mode].map(x=>[x]);
- $('seats').innerHTML=arr.map((v,i)=>`<div class="seat"><b>${nm[i].map(x=>dot(theme().col[x])).join('')} ${nm[i].join(' y ').replace(/ y (.)/,(_,x)=>' y '+x.toLowerCase())}</b><div>`+[['h','Este móvil'],['r','Otro móvil'],['c','Ordenador']].map(([k,t])=>`<button data-seat="${i}" data-v="${k}" aria-pressed="${v===k}" aria-label="${nm[i].join(' y ')}: ${t}">${t}</button>`).join('')+'</div></div>').join('');
- $('resume').hidden=!S||S.phase==='over';
- $('start').textContent=arr.includes('r')?'Crear partida':'Empezar a jugar'}
+ $('seats').innerHTML=arr.map((v,i)=>`<div class="seat"><b>${nm[i].map(x=>dot(theme().col[x])).join('')} ${nm[i].join(' y ').replace(/ y (.)/,(_,x)=>' y '+x.toLowerCase())}</b><div>`+[['h','Persona'],['c','Ordenador']].map(([k,t])=>`<button data-seat="${i}" data-v="${k}" aria-pressed="${v===k}" aria-label="${nm[i].join(' y ')}: ${t}">${t}</button>`).join('')+'</div></div>').join('');
+ $('resume').hidden=!S||S.phase==='over';}
 $('setup').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const{k,v,seat}=b.dataset;
  if(k)cfg[k]=k==='teams'?v==='true':v;else if(seat)(cfg.mode==='duo'?cfg.duo:cfg['p'+cfg.mode])[seat]=v;else return;
  const q=k?`[data-k=${k}][data-v="${v}"]`:`[data-seat="${seat}"][data-v=${v}]`;setup();document.querySelector(q).focus();save()});
 function show(g){const l=g==='lobby';if(l){run++;g=false}$('setup').hidden=g||l;$('lobby').hidden=!l;$('game').hidden=!g;$('bNew').hidden=!g;if(!g&&!l){run++;setup()}if(!g)wake=null;scrollTo(0,0)}
-function begin(){if((cfg.mode==='duo'?cfg.duo:cfg['p'+cfg.mode]).includes('r'))return create();leave();const n=cfg.mode==='6'?6:4,duo=cfg.mode==='duo';
+function begin(){leave();const n=cfg.mode==='6'?6:4,duo=cfg.mode==='duo';
  S=E.make(n,duo||cfg.teams,duo?[cfg.duo[1],cfg.duo[0],cfg.duo[1],cfg.duo[0]]:[...cfg['p'+cfg.mode]],duo);
  lines=[];go();say('En la primera tirada sale una ficha y se cuenta el número.')}
 function go(){show(true);drawBoard();play()}
@@ -411,10 +417,10 @@ $('end').addEventListener('close',()=>{if(S.phase==='over'&&!$('game').hidden)sh
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S&&geo&&!$('game').hidden)paint()},150)});
 $('bRules').onclick=()=>$('rules').showModal();$('closeRules').onclick=()=>$('rules').close();
 function boot(d){let o=d&&d.cfg?d:null;if(!o)try{o=JSON.parse(localStorage.getItem(KEY))}catch{}
- if(o?.cfg)cfg={...cfg,...o.cfg};if(o?.S)S=o.S;if(o?.R)R=checkRoom(o.R,cleanCode(o.R.code));if(R)S=clone(R.S);restyle();
+ if(o?.cfg)cfg={...cfg,...o.cfg};for(const k of['p4','p6','duo'])cfg[k]=cfg[k].map(x=>x==='h'?'h':'c');if(o?.S)S=o.S;if(o?.R)R=checkRoom(o.R,cleanCode(o.R.code));if(R)S=clone(R.S);restyle();
  const c=cleanCode(location.hash);if(c&&c!==R?.code)return join(c);if(R&&(c||S.phase!=='over'))return resumeRoom();
  if(o?.open&&S&&S.phase!=='over')go();else show(false)}
 </script>
-<script src="mqtt.min.js?v=5"></script>
-<script src="net.js?v=5"></script>
+<script src="mqtt.min.js?v=6"></script>
+<script src="net.js?v=6"></script>
 <script>boot()</script></body></html>
