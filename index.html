@@ -143,7 +143,7 @@ header{padding:4px 12px}header button{min-height:40px;padding:4px 12px;font-size
 <li><b>En 1 contra 1</b> cada jugador lleva dos colores y los turnos se alternan entre los dos jugadores. En cada tirada eliges qué color mueves, y los 20 y los 10 los puede contar cualquiera de los dos.</li>
 <li><b>Los colores vacíos</b> no juegan: no tienen fichas y se les salta el turno.</li>
 <li><b>Cuando un jugador mete las cuatro</b>, sus turnos son para las fichas de su compañero, y las mueve el compañero. Si el compañero es el ordenador, las mueves tú. Gana la pareja que mete las ocho.</li>
-</ul><p>Versión 7</p><button class="big" id="closeRules">Entendido</button></dialog>
+</ul><p>Versión 8</p><button class="big" id="closeRules">Entendido</button></dialog>
 <dialog id="style"><h2>Elige el tablero</h2><div class="pick" id="boards"></div><h2>Elige el tapete</h2><div class="pick" id="cloths"></div><button class="big" id="closeStyle">Listo</button></dialog>
 <dialog id="end"><h2 id="endT"></h2><div id="endDots"></div><button class="big" id="again">Jugar otra vez</button><button id="endCfg" hidden>Cambiar modo o colores</button></dialog>
 
@@ -426,7 +426,6 @@ function boot(d){let o=d&&d.cfg?d:null;if(!o)try{o=JSON.parse(localStorage.getIt
  const c=cleanCode(location.hash);if(c&&c!==R?.code)return join(c);if(R&&(c||S.phase!=='over'))return resumeRoom();
  if(o?.open&&S&&S.phase!=='over')go();else show(false)}
 </script>
-<script src="mqtt.min.js"></script>
 <script>
 /* Partidas a distancia: los móviles comparten la partida con un código de 4 letras.
    Cada jugada publica el estado completo con un número de versión (R.v); gana siempre el más alto,
@@ -436,6 +435,8 @@ function boot(d){let o=d&&d.cfg?d:null;if(!o)try{o=JSON.parse(localStorage.getIt
 const BROKERS=window.PARCHIS_BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'];
 const VER=7;               // súbelo al cambiar normas o mensajes: avisa si un móvil tiene otra versión
 const TOPIC='parchis-7k2q/',ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+// la librería de conexión se carga aparte, sin frenar el arranque del juego
+const lib=new Promise((ok,no)=>{const e=document.createElement('script');e.src='mqtt.min.js';e.onload=ok;e.onerror=no;document.head.append(e)});lib.catch(()=>{});
 let R=null;                 // sala: {code,v,ov,host,people:[id],own:[id|'cpu'|'none' por color],started,act,S}
 let queue=[],wake=null;     // jugadas del otro móvil pendientes de ver
 let oldVer=false;           // el otro móvil tiene una versión distinta del juego
@@ -470,16 +471,17 @@ const Net={list:[],code:null,peers:{},timer:0,lastRepub:0,
  get peer(){return Object.values(this.peers).some(t=>Date.now()-t<13000)},
  open(code){
   if(this.code===code)return true;this.close();
-  if(!window.mqtt)return false;
   this.code=code;const base=TOPIC+code;
+  lib.then(()=>{if(this.code===code&&!this.list.length)this.connect(code,base)},()=>{if(this.code===code){leave();save();show(false);oops()}});
+  this.timer=setInterval(()=>this.ping(),4000);return true},
+ connect(code,base){
   this.list=BROKERS.map(u=>{const c=mqtt.connect(u,{clientId:'p'+ME+Math.random().toString(16).slice(2,8),clean:true,keepalive:25,reconnectPeriod:2500,connectTimeout:9000});
    c.on('connect',()=>c.subscribe(base+'/#',{qos:1},()=>{this.ping();setTimeout(()=>{if(this.code===code&&R?.code===code)this.room(true)},1500)}));
    c.on('message',(t,b)=>{if(this.code!==code||b.length>6000)return;let o;try{o=JSON.parse(b.toString())}catch{return}
     const k=t.slice(base.length+1);if(o&&typeof o==='object'&&k!=='bye'&&o.ver!==VER){if(o.id!==ME&&!oldVer){oldVer=true;lobKey='';drawLobby();netLine()}return}
     if(oldVer&&o?.id&&o.id!==ME){oldVer=false;drawLobby();netLine()}
     if(k==='room')gotRoom(checkRoom(o,code));else if(k==='claim')gotClaim(o);else if(k==='ping')gotPing(o);else if(k==='bye')gotBye(o)});
-   c.on('error',()=>{});return c});
-  this.timer=setInterval(()=>this.ping(),4000);return true},
+   c.on('error',()=>{});return c})},
  close(){clearInterval(this.timer);this.list.forEach(c=>c.end(true));this.list=[];this.code=null;this.peers={}},
  send(k,o,retain){const s=JSON.stringify(o);this.list.forEach(c=>{if(c.connected||retain)c.publish(TOPIC+this.code+'/'+k,s,{qos:1,retain:!!retain})})},
  room(force){if(!R||!force&&Date.now()-this.lastRepub<1200)return;this.lastRepub=Date.now();const{code,...o}=R;this.send('room',{ver:VER,...o},true)},
