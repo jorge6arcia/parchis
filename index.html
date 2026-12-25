@@ -150,7 +150,7 @@ header{padding:4px 12px}header button{min-height:40px;padding:4px 12px;font-size
 <li><b>En 1 contra 1</b> cada jugador lleva dos colores y los turnos se alternan entre los dos jugadores. En cada tirada eliges qué color mueves, y los 20 y los 10 los puede contar cualquiera de los dos.</li>
 <li><b>Los colores vacíos</b> no juegan: no tienen fichas y se les salta el turno.</li>
 <li><b>Cuando un jugador mete las cuatro</b>, sus turnos son para las fichas de su compañero, y las mueve el compañero. Si el compañero es el ordenador, las mueves tú. Gana la pareja que mete las ocho.</li>
-</ul><p>Versión 9</p><button class="big" id="closeRules">Entendido</button></dialog>
+</ul><p>Versión 10</p><button class="big" id="closeRules">Entendido</button></dialog>
 <dialog id="style"><h2>Elige el tablero</h2><div class="pick" id="boards"></div><h2>Elige el tapete</h2><div class="pick" id="cloths"></div><button class="big" id="closeStyle">Listo</button></dialog>
 <dialog id="end"><h2 id="endT"></h2><div id="endDots"></div><button class="big" id="again">Jugar otra vez</button><button id="endCfg" hidden>Cambiar modo o colores</button></dialog>
 
@@ -374,8 +374,7 @@ async function play(){
   let m;
   if(far){q=await nextAct();m=list[q.act?.m];if(!m){S=clone(q.S);continue}}
   else if(!h){await nap(650);m=E.think(S,list)}
-  else if(list.length===1){m=list[0];say(m.exit?(S.out?S.die===5?'Primera tirada con un 5: ¡salen dos fichas!':`Primera tirada: sale una ficha y cuenta ${k}.`:'Con un 5, sale una ficha.'):E.foe(S,m)?`¡Solo vale matar al ${low(m.kill[0])}!`:`Solo puedes mover una ficha: cuenta ${k}.`);choose={list};paint();await nap(1000)}
-  else{say(list[0].exit?(S.out?(S.die===5?'¡Un 5! Salen dos fichas. Toca el color de la primera.':`Primera tirada: elige qué color sale y cuenta ${k}.`):'Con un 5 sale una ficha: elige el color.'):E.foe(S,list[0])?'¡Tienes que matar! Toca la ficha que quieras usar.':ks.length>1?'Toca la ficha que quieras mover: con las 4 fuera cuenta 7; si no, 6.':`Toca la ficha que cuenta ${k}.`);
+  else{const one=list.length===1&&list[0];say(one?(one.exit?(S.out?S.die===5?'Primera tirada con un 5: ¡salen dos fichas! Toca una.':`Primera tirada: sale una ficha y cuenta ${k}. Tócala.`:'Con un 5, sale una ficha. Tócala.'):E.foe(S,one)?`¡Tienes que matar al ${low(one.kill[0])}! Toca la ficha.`:`Solo puedes mover esta ficha: tócala y cuenta ${k}.`):list[0].exit?(S.out?(S.die===5?'¡Un 5! Salen dos fichas. Toca el color de la primera.':`Primera tirada: elige qué color sale y cuenta ${k}.`):'Con un 5 sale una ficha: elige el color.'):E.foe(S,list[0])?'¡Tienes que matar! Toca la ficha que quieras usar.':ks.length>1?'Toca la ficha que quieras mover: con las 4 fuera cuenta 7; si no, 6.':`Toca la ficha que cuenta ${k}.`);
    m=await ask(r=>{choose={list,pick:r};paint()})}
   choose=null;
   if(R&&!q){const T=clone(S);E.apply(T,m);push({m:list.indexOf(m)},T)}
