@@ -128,14 +128,14 @@ header{padding:4px 12px}header button{min-height:40px;padding:4px 12px;font-size
 <li><b>Matar cuenta 20</b>, sea ficha enemiga o aliada. Si puedes matar a un enemigo, es obligatorio; a un aliado, solo si quieres.</li>
 <li><b>Meter una ficha cuenta 10.</b> Hay que llegar con el número justo.</li>
 <li><b>Los seguros</b> son las casillas con dibujo (círculo, estrella o flor): ahí no se mata.</li>
-<li><b>Puente:</b> dos fichas del mismo color cierran el paso a todos, en cualquier casilla. Dos aliadas solo hacen puente en un seguro; fuera de él, la que llega mata a la otra.</li>
-<li><b>Con un 6</b> repites tirada, y si tienes un puente, dentro o fuera de un seguro, debes abrirlo (esto va antes que matar).</li>
+<li><b>Puente:</b> en un seguro, dos fichas cualesquiera (tuyas, aliadas o enemigas) cierran el paso a todos. Fuera de los seguros, solo dos del mismo color; si no, la que llega mata a la otra.</li>
+<li><b>Con un 6</b> repites tirada, y si una ficha tuya forma parte de un puente, debes moverla para abrirlo (esto va antes que matar).</li>
 <li><b>Con las 4 fichas fuera de casa</b>, el 6 cuenta 7.</li>
 <li><b>Al tercer 6 seguido</b>, la ficha que moviste en la segunda tirada vuelve a casa, salvo que esté en tu pasillo final o en la meta. Pierdes el turno.</li>
 <li><b>Los 20 y los 10</b> los cuenta una sola ficha. Si está bloqueada o se pasa de la meta, cuenta con otra. Si ninguna puede, se pierden.</li>
 <li><b>En 1 contra 1</b> cada jugador lleva dos colores y los turnos se alternan entre los dos jugadores. En cada tirada eliges qué color mueves, y los 20 y los 10 los puede contar cualquiera de los dos.</li>
-<li><b>Cuando metes las cuatro</b>, en tu turno mueves las de tu aliado. Gana la pareja que mete las ocho.</li>
-</ul><button class="big" id="closeRules">Entendido</button></dialog>
+<li><b>Cuando un jugador mete las cuatro</b>, sus turnos son para las fichas de su compañero, y las mueve el compañero. Si el compañero es el ordenador, las mueves tú. Gana la pareja que mete las ocho.</li>
+</ul><p>Versión 5</p><button class="big" id="closeRules">Entendido</button></dialog>
 <dialog id="style"><h2>Elige el tablero</h2><div class="pick" id="boards"></div><h2>Elige el tapete</h2><div class="pick" id="cloths"></div><button class="big" id="closeStyle">Listo</button></dialog>
 <dialog id="end"><h2 id="endT"></h2><div id="endDots"></div><button class="big" id="again">Jugar otra vez</button></dialog>
 
@@ -149,6 +149,8 @@ const E={
  sq(s,c,p){return p>=0&&p<=E.end(s)?(17*c+4+p)%E.len(s):-1},
  safe:q=>[4,11,16].includes(q%17),
  ally:(s,a,b)=>s.teams&&a!==b&&(a+s.n/2)%s.n===b,
+ // quién tira y mueve: si el del turno ya acabó, el dueño de las fichas que quedan (si es persona)
+ player(s){const a=E.active(s);return!s.duo&&a!==s.turn&&s.ctrl[a]==='h'?a:s.turn},
  done:(s,c)=>s.pos[c].every(p=>p===E.goal(s)),
  // en 1 contra 1 el turno es del jugador (0: amarillo y rojo, 1: azul y verde) y elige color en cada tirada
  colors:s=>s.duo?[s.turn,s.turn+2]:[E.active(s)],
@@ -160,7 +162,7 @@ const E={
   s.pos.forEach((a,d)=>a.forEach((x,i)=>{if(q>=0?E.sq(s,d,x)===q:d===c&&x===p)r.push([d,i])}));
   return r},
  bridge(s,c,p){const o=E.on(s,c,p);if(o.length<2)return false;
-  const[a,b]=[o[0][0],o[1][0]];return a===b||(E.safe(E.sq(s,c,p))&&E.ally(s,a,b))},
+  return o[0][0]===o[1][0]||E.safe(E.sq(s,c,p))}, // en un seguro, dos fichas cualesquiera son puente
  step(s,c,i,k){
   const p=s.pos[c][i],t=p+k,g=E.goal(s);
   if(p<0||p===g||t>g)return null;
@@ -303,8 +305,8 @@ function paint(){
   const can=choose&&choose.list.some(m=>picks(m,c,i));e.classList.toggle('can',!!can);
   if(can){e.setAttribute('tabindex',0);e.setAttribute('role','button');e.setAttribute('aria-label',`Mover ficha ${i+1} ${low(c)}`)}else for(const t of['tabindex','role','aria-label'])e.removeAttribute(t)}));
  $('dest').innerHTML=choose?choose.list.map(m=>{const[x,y]=spot(m);return`<circle cx="${x}" cy="${y}" r=".62" fill="${color(m.c)}66" style="stroke:var(--ring)" stroke-width=".13" stroke-dasharray=".3 .2"/>`}).join(''):'';
- for(let c=0;c<S.n;c++){const o=S.phase!=='over'&&(S.duo?c%2:c)===S.turn;$('home'+c).setAttribute('stroke-width',o?.4:.08);$('home'+c).setAttribute('stroke',o&&theme().ring||theme().edge);$('home'+c).setAttribute('fill',o?theme().on:theme().home)}
- $('panel').style.setProperty('--turn',color(S.turn));
+ for(let c=0;c<S.n;c++){const o=S.phase!=='over'&&(S.duo?c%2===S.turn:c===E.active(S));$('home'+c).setAttribute('stroke-width',o?.4:.08);$('home'+c).setAttribute('stroke',o&&theme().ring||theme().edge);$('home'+c).setAttribute('fill',o?theme().on:theme().home)}
+ $('panel').style.setProperty('--turn',color(S.phase==='over'?S.turn:E.active(S)));
  const G=E.goal(S),t=S.teams?S.n/2:S.n;let s='';
  for(let c=0;c<t;c++){const m=S.teams?[c,c+t]:[c],k=m.reduce((v,x)=>v+S.pos[x].filter(p=>p===G).length,0);s+=`<span>${m.map(x=>dot(color(x))).join('')} ${k} de ${m.length*4}<small>&nbsp;en la meta</small></span>`}
  $('score').innerHTML=s}
@@ -314,7 +316,7 @@ function face(v){const P={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0
 function say(t){$('say').textContent=t;lines.unshift(t);lines.length=Math.min(lines.length,5);$('log').replaceChildren(...lines.slice(1).map(x=>Object.assign(document.createElement('li'),{textContent:x})))}
 // dado justo: azar criptográfico del aparato; 252-255 se descartan para que las seis caras salgan igual
 function throwDie(){const b=new Uint8Array(1);do crypto.getRandomValues(b);while(b[0]>=252);return 1+b[0]%6}
-const human=()=>S.ctrl[S.turn]==='h'&&mine();
+const human=()=>S.ctrl[E.player(S)]==='h'&&mine();
 const pace=()=>(cfg.speed==='fast'?.4:1)*(R&&queue.length>1?.35:1);
 const DEAD=Symbol();
 async function play(){
@@ -322,8 +324,8 @@ async function play(){
   nextAct=async()=>{if(!queue.length)await ask(r=>{wake=r});return queue.shift()};
  choose=null;anim=null;face(S.die);paint();
  try{while(S.phase!=='over'){
-  save();const c=S.turn,h=human(),far=!mine(),a=E.active(S),helps=!S.duo&&a!==c,A=S.duo?Side():name(a);let q=null;
-  $('who').textContent=(h?(S.duo?'Te toca: ':'Te toca con el ')+side():(S.duo?'Juegan ':'Juega el ')+side()+(S.ctrl[c]==='h'?' (otro móvil)':' (ordenador)'))+(helps?`: ayuda al ${low(a)}`:'');
+  save();const c=S.turn,h=human(),far=!mine(),a=E.active(S),helps=!S.duo&&a!==c,pl=E.player(S),A=S.duo?Side():name(a);let q=null;
+  $('who').textContent=(h?(S.duo?'Te toca: ':'Te toca con el ')+(S.duo?side():low(pl)):(S.duo?'Juegan ':'Juega el ')+(S.duo?side():low(pl))+(S.ctrl[pl]==='h'?' (otro móvil)':' (ordenador)'))+(!helps?'':pl===a?`, en el turno del ${low(c)}`:`: ayuda al ${low(a)}`);
   paint();
   if(S.phase==='roll'){
    $('roll').disabled=!h;$('rollT').textContent=h?(S.sixes?'Tira otra vez':'Tirar el dado'):'Espera…';
@@ -413,6 +415,6 @@ function boot(d){let o=d&&d.cfg?d:null;if(!o)try{o=JSON.parse(localStorage.getIt
  const c=cleanCode(location.hash);if(c&&c!==R?.code)return join(c);if(R&&(c||S.phase!=='over'))return resumeRoom();
  if(o?.open&&S&&S.phase!=='over')go();else show(false)}
 </script>
-<script src="mqtt.min.js"></script>
-<script src="net.js"></script>
+<script src="mqtt.min.js?v=5"></script>
+<script src="net.js?v=5"></script>
 <script>boot()</script></body></html>

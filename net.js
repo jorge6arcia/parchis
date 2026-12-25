@@ -4,7 +4,7 @@
    así que un móvil que se queda dormido o sin cobertura se pone al día solo al volver.
    Los mensajes pasan por servidores MQTT públicos: solo viajan jugadas, ningún dato personal. */
 const BROKERS=window.PARCHIS_BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
-const TOPIC='parchis-7k2q/v2/',ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const TOPIC='parchis-7k2q/v3/',ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 let R=null;                 // sala: {code,v,ov,host,duo,own:[id|'cpu'|null por color],started,act,S}
 let queue=[],wake=null;     // jugadas del otro móvil pendientes de ver
 let joining=null;           // {code,units} mientras se intenta entrar
@@ -52,7 +52,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Net.code)
 addEventListener('online',()=>Net.list.forEach(c=>{if(!c.connected)c.reconnect()}));
 async function lockScreen(){if(R?.started)try{await navigator.wakeLock?.request('screen')}catch{}}
 
-const mine=()=>!R||R.own[S.turn]===ME||R.own[S.turn]==='cpu'&&R.host===ME; // ¿mueve este móvil?
+const mine=()=>{if(!R)return true;const o=R.own[E.player(S)];return o===ME||o==='cpu'&&R.host===ME}; // ¿mueve este móvil?
 function push(act,next){R={...R,v:R.v+1,act,S:clone(next)};Net.room(true);save()}
 function gotPing(o){if(typeof o?.id!=='string'||o.id===ME||!/^[a-f0-9]{12}$/.test(o.id))return;const nuevo=!Net.peers[o.id];Net.peers[o.id]=Date.now();if(nuevo)Net.ping();if(R&&(o.v<R.v||o.ov<R.ov))Net.room();netLine()}
 function gotRoom(o){
